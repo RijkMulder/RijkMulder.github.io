@@ -160,7 +160,7 @@ input, select, textarea {
 	}
 
 	p {
-		margin: 0 0 0 0;]]
+		margin: 0 0 1em 0;
 	}
 
 	h1, h2, h3, h4, h5, h6 {
@@ -2137,16 +2137,25 @@ pre {
 			width: 100%;
 		}
 
-			.image.fit img {
-				width: 100%;
-				border-radius: 10px;
-				transition: transform 0.5s ease, filter 0.5s ease;
-				filter: brightness(1);
-			}
+		.image.fit img {
+			width: 100%;
+			border-radius: 10px;
+			transition: transform 0.5s ease, filter 0.5s ease;
+			filter: brightness(1);
+		}
 				.image.fit img:hover {
 					transform: scale(1.05); /* zoom in by 10% on hover */
 					filter: brightness(0.6);
 				}
+
+		@media screen and (max-width: 736px) {
+
+			.image.fit img {
+				width: 90%;
+				margin: 0 auto;
+			}
+
+		}
 
 /*tooltip*/
 .col-4, .col-3, .col-6, .col-6-large {
