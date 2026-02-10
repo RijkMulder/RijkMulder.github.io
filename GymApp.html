@@ -1,0 +1,240 @@
+<!DOCTYPE HTML>
+<!--
+    Spectral by HTML5 UP
+    html5up.net | @ajlkn
+    Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html>
+
+<head>
+	<title>Async multiplayer</title>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+	<link rel="stylesheet" href="assets/css/main.css" />
+	<noscript>
+		<link rel="stylesheet" href="assets/css/noscript.css" />
+	</noscript>
+	<link rel="stylesheet" href="prism.css">
+</head>
+
+<body class="is-preload">
+
+<!-- Page Wrapper -->
+<div id="page-wrapper">
+
+	<!-- Header -->
+	<header id="header">
+		<h1><a href="index.html">Home</a></h1>
+		<nav id="nav">
+			<ul>
+				<li><a href="aboutme.html">About me</a></li>
+			</ul>
+		</nav>
+	</header>
+
+	<!-- Title + gameplay video -->
+	<article id="main">
+		<div class="header-container">
+			<header
+					style="background-image: url('images/BannerBackground.png'); background-size: cover; background-position: top; background-repeat: no-repeat; color: #ffffff; text-align: center; padding: 10px;">
+				<div class="logo-container">
+					<img src="images/Async_Multiplayer-banner.png" alt="Your Logo">
+				</div>
+			</header>
+		</div>
+		<section class="wrapper style5">
+			<div class="inner">
+				<!-- Description and tags -->
+				<div class="row aln-center" style="padding: 0">
+					<!-- Description -->
+					<div class="col-9">
+						<h3>About this project:</h3>
+						<p>
+							This is a small scale project where I learned how to use a database to make an asynchronous multiplayer game.
+						</p>
+						<p>
+					</div>
+					<!-- Tags -->
+					<div class="col-3">
+						<div class="tooltip-always-visible">
+							<span class="tooltip-item-always-visible">Unity</span>
+							<span class="tooltip-item-always-visible">C#</span>
+							<span class="tooltip-item-always-visible">PHP</span>
+							<span class="tooltip-item-always-visible">Solo project</span>
+						</div>
+					</div>
+				</div>
+
+				<!-- Video -->
+				<h3 style="padding-top: 2em;">Gameplay video: </h3>
+				<div class="iframe-container">
+					<iframe src="https://www.youtube.com/embed/vGpGG83ocdQ"
+							title="YouTube video player" frameborder="0"
+							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+							allowfullscreen></iframe>
+				</div>
+			</div>
+		</section>
+	</article>
+
+	<!-- My contribution -->
+	<article id="My contribution">
+		<section class="wrapper style5">
+			<div class="inner">
+				<h3>My contribution: </h3>
+			</div>
+			<div class="inner">
+				<h4>Building</h4>
+				<div class="video-explanation-container">
+					<div class="video-container">
+						<video autoplay loop muted playsinline style="width: 100%; border-radius: 15px">
+							<source src="assets/video/Async_building.mp4" type="video/mp4">
+						</video>
+					</div>
+					<div class="explanation-container">
+						<p>
+							Once the player tries to build something, the game sends a request to the server to check if the player has enough resources to build the object, and if the tile is unoccupied.
+						</p>
+					</div>
+				</div>
+				<hr>
+						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/2ef837d1e410627b97986484e815c449" target="_blank">View more.</a></h5>
+				<pre style="padding: 0px; margin: 0"><code class="language-php" style="white-space: pre-wrap;user-select: text">
+// try find tile in db
+$tile = $request->tile;
+$tolerance = 0.01;
+$stmt = $connectionResult->prepare(
+    "SELECT * FROM user_tiles WHERE user_id = :user_id 
+    AND ABS(tile_pos_x - :posX) < :tolerance 
+    AND ABS(tile_pos_y - :posY) < :tolerance"
+);
+$stmt->execute([
+    ':user_id' => $userid, 
+    ':posX' => $tile->posX, 
+    ':posY' => $tile->posY,
+    ':tolerance' => $tolerance
+]);
+$tileResult = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// tile doesnt exist
+if ($tileResult == false) {
+    // check if request info is empty
+    if ($request->tile->tileType == null) {
+        $response->status = "emptyTileData";
+        $response->customMessage = "tile data sent was empty.";
+        $response->userData = GetUserData($connectionResult, $userid);
+        die(json_encode($response));
+    }
+    // check price
+    if (CheckPrice($connectionResult, $userid, $tile) == true) {
+        // update gold
+        UpdateGold($connectionResult, $userid, $tile);
+
+        // send succes response
+        $response->userData = GetUserData($connectionResult, $userid);
+        $response->status = "tileFree";
+        $response->customMessage = "succesfully placed building";
+        die(json_encode($response));
+    }
+    else {
+        $response->status = "notEnoughGold";
+        $response->customMessage = "user doesn't have enough gold to buy this building.";
+        die(json_encode($response));
+    }
+}
+
+else {
+    // tile already exists
+    include 'GetGold.php';
+}
+</code></pre>
+			</div>
+			<div class="inner">
+				<h4>Plot construction</h4>
+				<div class="video-explanation-container">
+					<div class="video-container">
+						<img src="images/Async_building-db.png" alt="Map generation" style="width: 100%; border-radius: 15px;">
+					</div>
+					<div class="explanation-container">
+						<p>
+							Once the player enters the game, the game sends a request to see what the plot looks like. And then constructs the plot based on the response.
+						</p>
+					</div>
+				</div>
+				<hr>
+						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/26cf646e2e00e011ef96052df05da760" target="_blank">View more.</a></h5>
+				<pre style="padding: 0px; margin: 0"><code class="language-cs" style="white-space: pre-wrap;user-select: text">
+private IEnumerator PlotConstructRequest(PlotGetRequest getRequest)
+{
+    yield return StartCoroutine(manager.WebRequest&lt;PlotGetRequest, GetPlotResponse&gt;(getRequest,
+        response =>
+        {
+            // construct plot from size and user buildings
+            int[] plotSize = Array.ConvertAll(response.plotSize.Split(','), int.Parse);
+            CreatePlot(plotSize, response.tiles);
+                
+            // invoke user data
+            EventManager.OnUserDataUpdate(response.userData);
+        }, url));
+}
+					
+private void CreatePlot(int[] plotSize, TileData[] tiles)
+{
+    // create plot
+    for (int i = 0; i < plotSize[0]; i++)
+    {
+        for (int j = 0; j < plotSize[1]; j++)
+        {
+            // set position
+            Vector2Int position = new Vector2Int(j * tileSize, i * tileSize);
+            Instantiate(plotTilePrefab, new Vector3(position.x, 0, position.y), Quaternion.identity);
+        }
+    }
+    // place buildings
+    foreach (TileData tile in tiles)
+    {
+        Vector3 position = new Vector3(tile.posX, 0.5f,  tile.posY);
+        buildingManager.CreateBuilding(new(), position, tile.tileType, tile.lastUpdate);
+    }
+}
+</code>
+</pre>
+			</div>
+		</section>
+	</article>
+
+	<!-- Footer -->
+	<footer id="footer">
+		<ul class="icons">
+			<li><a href="https://github.com/RijkMulder" class="icon brands fa-github" target="_blank"><span class="label">Github</span></a></li>
+			<li><a href="mailto:mulderrijk@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
+			<li><a href="https://www.linkedin.com/in/rijk-mulder-7184a8305/" class="icon brands fa-linkedin" target="_blank"><span class="label">Linkedin</span></a></li>
+		</ul>
+		<ul class="copyright">
+			<li>&copy; Rijk Mulder</li>
+			<li>Design: <a href="http://html5up.net">HTML5 UP</a></li>
+		</ul>
+	</footer>
+
+</div>
+
+<!-- Scripts -->
+<script src="assets/js/jquery.min.js"></script>
+<script src="assets/js/jquery.scrollex.min.js"></script>
+<script src="assets/js/jquery.scrolly.min.js"></script>
+<script src="assets/js/browser.min.js"></script>
+<script src="assets/js/breakpoints.min.js"></script>
+<script src="assets/js/util.js"></script>
+<script src="assets/js/main.js"></script>
+<script src="prism.js"></script>
+<script>
+	document.addEventListener('DOMContentLoaded', (event) => {
+		document.querySelectorAll('pre code').forEach((block) => {
+			hljs.highlightBlock(block);
+		});
+	});
+</script>
+
+</body>
+
+</html>
