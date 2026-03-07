@@ -38,7 +38,7 @@
 			<header
 					style="background-image: url('images/BannerBackground.png'); background-size: cover; background-position: top; background-repeat: no-repeat; color: #ffffff; text-align: center; padding: 10px;">
 				<div class="logo-container">
-					<img src="images/Async_Multiplayer-banner.png" alt="Your Logo">
+					<img src="images/GymApp-logo.png" alt="Your Logo">
 				</div>
 			</header>
 		</div>
@@ -50,7 +50,8 @@
 					<div class="col-9">
 						<h3>About this project:</h3>
 						<p>
-							This is a small scale project where I learned how to use a database to make an asynchronous multiplayer game.
+							 This is a simple gym app which I built using the <a href="https://api.hevyapp.com/docs/", target="_blank">Hevy API</a>. 
+							 It uses the API to find exercises, get data from previous workouts and post new workouts.
 						</p>
 						<p>
 					</div>
@@ -59,7 +60,6 @@
 						<div class="tooltip-always-visible">
 							<span class="tooltip-item-always-visible">Unity</span>
 							<span class="tooltip-item-always-visible">C#</span>
-							<span class="tooltip-item-always-visible">PHP</span>
 							<span class="tooltip-item-always-visible">Solo project</span>
 						</div>
 					</div>
@@ -81,122 +81,248 @@
 	<article id="My contribution">
 		<section class="wrapper style5">
 			<div class="inner">
-				<h3>My contribution: </h3>
+				<h3>Project details: </h3>
 			</div>
 			<div class="inner">
-				<h4>Building</h4>
+				<h4>Sending requests</h4>
 				<div class="video-explanation-container">
-					<div class="video-container">
-						<video autoplay loop muted playsinline style="width: 100%; border-radius: 15px">
-							<source src="assets/video/Async_building.mp4" type="video/mp4">
-						</video>
-					</div>
 					<div class="explanation-container">
 						<p>
-							Once the player tries to build something, the game sends a request to the server to check if the player has enough resources to build the object, and if the tile is unoccupied.
+							In order to properly utilize the API, I made a request function which makes use of generic request and response classes.
 						</p>
 					</div>
 				</div>
 				<hr>
 						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/2ef837d1e410627b97986484e815c449" target="_blank">View more.</a></h5>
-				<pre style="padding: 0px; margin: 0"><code class="language-php" style="white-space: pre-wrap;user-select: text">
-// try find tile in db
-$tile = $request->tile;
-$tolerance = 0.01;
-$stmt = $connectionResult->prepare(
-    "SELECT * FROM user_tiles WHERE user_id = :user_id 
-    AND ABS(tile_pos_x - :posX) < :tolerance 
-    AND ABS(tile_pos_y - :posY) < :tolerance"
-);
-$stmt->execute([
-    ':user_id' => $userid, 
-    ':posX' => $tile->posX, 
-    ':posY' => $tile->posY,
-    ':tolerance' => $tolerance
-]);
-$tileResult = $stmt->fetch(PDO::FETCH_ASSOC);
+				<pre style="padding: 0px; margin: 0"><code class="language-cs" style="white-space: pre-wrap;user-select: text">
+	public IEnumerator WebRequest&lt;TRequest, TResponse&gt;(string url, RequestType requestType, TRequest request = default, Action&lt;TResponse&gt; onComplete = null)
+    {
+        // Serialize request to JSON
+        string json = JsonConvert.SerializeObject(request, Formatting.Indented,
+            new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+        byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
 
-// tile doesnt exist
-if ($tileResult == false) {
-    // check if request info is empty
-    if ($request->tile->tileType == null) {
-        $response->status = "emptyTileData";
-        $response->customMessage = "tile data sent was empty.";
-        $response->userData = GetUserData($connectionResult, $userid);
-        die(json_encode($response));
-    }
-    // check price
-    if (CheckPrice($connectionResult, $userid, $tile) == true) {
-        // update gold
-        UpdateGold($connectionResult, $userid, $tile);
+        // Create request manually
+        using (UnityWebRequest webRequest = new UnityWebRequest(url, requestType.ToString()))
+        {
+            if (requestType == RequestType.POST)
+            {
+                webRequest.uploadHandler = new UploadHandlerRaw(bodyRaw);
+            }
+            webRequest.downloadHandler = new DownloadHandlerBuffer();
 
-        // send succes response
-        $response->userData = GetUserData($connectionResult, $userid);
-        $response->status = "tileFree";
-        $response->customMessage = "succesfully placed building";
-        die(json_encode($response));
-    }
-    else {
-        $response->status = "notEnoughGold";
-        $response->customMessage = "user doesn't have enough gold to buy this building.";
-        die(json_encode($response));
-    }
-}
+            // Headers
+            webRequest.SetRequestHeader("Content-Type", "application/json");
+            webRequest.SetRequestHeader("api-key", _apiKey.text.Trim());
 
-else {
-    // tile already exists
-    include 'GetGold.php';
-}
+            webRequest.timeout = 10;
+            yield return webRequest.SendWebRequest();
+
+            // Handle errors
+            if (webRequest.result == UnityWebRequest.Result.ConnectionError ||
+                webRequest.result == UnityWebRequest.Result.ProtocolError)
+            {
+                Debug.LogError($"Request failed: {webRequest.error}");
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(webRequest.downloadHandler.text))
+                {
+                    try
+                    { 
+                        TResponse response = JsonUtility.FromJson&lt;TResponse&gt;(webRequest.downloadHandler.text);
+                        onComplete?.Invoke(response);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"Failed to parse response: {ex.Message}");
+                    }
+                }
+                else
+                {
+                    Debug.LogError("Received an empty or null response");
+                }
+            }
+        }
+    }
 </code></pre>
 			</div>
 			<div class="inner">
-				<h4>Plot construction</h4>
+				<h4>Getting the exercises</h4>
 				<div class="video-explanation-container">
-					<div class="video-container">
-						<img src="images/Async_building-db.png" alt="Map generation" style="width: 100%; border-radius: 15px;">
-					</div>
 					<div class="explanation-container">
 						<p>
-							Once the player enters the game, the game sends a request to see what the plot looks like. And then constructs the plot based on the response.
+							In order to search exercises, I had to get all the exercises first. Which was quite frustrating because the API only allows 100 exercises per request,
+							and in total there are over 400 exercises.
 						</p>
 					</div>
 				</div>
 				<hr>
 						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/26cf646e2e00e011ef96052df05da760" target="_blank">View more.</a></h5>
 				<pre style="padding: 0px; margin: 0"><code class="language-cs" style="white-space: pre-wrap;user-select: text">
-private IEnumerator PlotConstructRequest(PlotGetRequest getRequest)
-{
-    yield return StartCoroutine(manager.WebRequest&lt;PlotGetRequest, GetPlotResponse&gt;(getRequest,
-        response =>
-        {
-            // construct plot from size and user buildings
-            int[] plotSize = Array.ConvertAll(response.plotSize.Split(','), int.Parse);
-            CreatePlot(plotSize, response.tiles);
-                
-            // invoke user data
-            EventManager.OnUserDataUpdate(response.userData);
-        }, url));
-}
-					
-private void CreatePlot(int[] plotSize, TileData[] tiles)
-{
-    // create plot
-    for (int i = 0; i < plotSize[0]; i++)
+	IEnumerator GetAllExercises()
     {
-        for (int j = 0; j < plotSize[1]; j++)
+        List&lt;Coroutine&gt; running = new List&lt;Coroutine&gt;();
+        List&lt;bool&gt; done = new List&lt;bool&gt;();
+
+        // Start all requests
+        for (int i = 0; i &lt; 5; i++)
         {
-            // set position
-            Vector2Int position = new Vector2Int(j * tileSize, i * tileSize);
-            Instantiate(plotTilePrefab, new Vector3(position.x, 0, position.y), Quaternion.identity);
+            done.Add(false);
+            int index = i;
+
+            running.Add(StartCoroutine(GetExercisesRequest(
+                _baseUrl + $"?page={i+1}",
+                () => done[index] = true
+            )));
+        }
+
+        // Wait until ALL are done
+        while (done.Any(x => x == false))
+            yield return null;
+        
+        ExerciseNamesLower = ExerciseNamesDict.Keys.Select(x => x.ToLower()).ToArray();
+        ExerciseNames = ExerciseNamesDict.Keys.ToArray();
+        OnExcercisesLoaded?.Invoke();
+    }
+    private IEnumerator GetExercisesRequest(string url, UnityAction onComplete = null)
+    {
+        yield return _packageManager.WebRequest&lt;object, ExerciseTemplatesResponse&gt;(url, RequestType.GET, null, response =>
+        {
+            onComplete?.Invoke();
+            foreach (var exercise in response.exercise_templates)
+            {
+                ExerciseNamesDict.Add(exercise.title, exercise);
+            }
+        });
+    }
+</code>
+</pre>
+			</div>
+			<div class="inner">
+				<h4>Workout creator</h4>
+				<div class="video-explanation-container">
+					<div class="video-container">
+						<img src="images/GymApp_workout_JSON.png" alt="Workout creator" style="width: 100%; border-radius: 15px;">
+					</div>
+					<div class="explanation-container">
+						<p>
+							The workout creator keeps track of all the exercises and sets, and creates a workout object which is used to post the workout through the API.
+						</p>
+						<p>
+							I haven't used all of the functionality provided by the workout class, such as notes, supersets, description and the ability to controll the visibilty of the workout.
+						</p>
+					</div>
+				</div>
+				<hr>
+						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/26cf646e2e00e011ef96052df05da760" target="_blank">View more.</a></h5>
+				<pre style="padding: 0px; margin: 0"><code class="language-cs" style="white-space: pre-wrap;user-select: text">
+	public void AddExercise(string exerciseName)
+    {
+        UIExercise uiExercise = Instantiate(uiExercisePrefab, workoutPanel);
+        uiExercise.Init(exerciseName);
+        _exercises.Add(uiExercise);
+    }
+    
+    public void FinishWorkout()
+    {
+        _workout.title = "First actual workout from Unity";
+        _workout.end_time = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+        List&lt;Exercise&gt; exercises = new();
+        foreach (UIExercise uiExercise in _exercises)
+        {
+            List&lt;Set&gt; sets = new();
+            foreach (UIExerciseSet set in uiExercise._sets)
+            {
+                if (!set._completed) continue;
+                set.Set.type = set._setTypeDropdown.options[set._setTypeDropdown.value].text;
+                set.Set.weight_kg = float.Parse(set._weightText.text);
+                set.Set.reps = int.Parse(set._repsText.text);
+                sets.Add(set.Set);
+            }
+            uiExercise._exercise.sets = sets.ToArray();
+            exercises.Add(uiExercise._exercise);
+        }
+        _workout.exercises = exercises.ToArray();
+        
+        WorkoutCreateRequest request = new();
+        request.workout = _workout;
+        StartCoroutine(CreateWorkoutRequest(request));
+    }
+</code>
+</pre>
+			</div>
+			<div class="inner">
+				<h4>Exercise history</h4>
+				<div class="video-explanation-container">
+					<div class="video-container">
+						<img src="images/GymApp_history.png" alt="Workout creator" style="width: 100%; border-radius: 15px;">
+					</div>
+					<div class="explanation-container">
+						<p>
+							I wanted to be able to see what amount of weight and reps were done the previous time an exercise was done, relative to their set index.
+						</p>
+						<p>
+							I did this by looking up all the sets done of an exercise in the past month, then when a set is added to the exercise in the workout, check the closest set with the same index.
+						</p>
+					</div>
+				</div>
+				<hr>
+						<h5 style="padding-bottom: 10px; margin: 0"><a href="https://gist.github.com/RijkMulder/26cf646e2e00e011ef96052df05da760" target="_blank">View more.</a></h5>
+				<pre style="padding: 0px; margin: 0"><code class="language-cs" style="white-space: pre-wrap;user-select: text">
+	public void Init(string exerciseName)
+    {
+        _packageManager = PackageManager.Instance;
+        string templateId = GetExercises.Instance.ExerciseNamesDict[exerciseName].id;
+        _exercise.exercise_template_id = templateId;
+        _exerciseNameText.text = exerciseName;
+        AddSet();
+        
+        // get exercise history
+        string startDate = DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM-dd");
+        string endDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        string url = $"{_baseUrl}exercise_history/{templateId}?start_date={startDate}&end_date={endDate}";
+        StartCoroutine(GetExerciseHistory(url));
+    }
+
+	private IEnumerator GetExerciseHistory(string url) 
+    {
+        yield return _packageManager.WebRequest&lt;object, ExerciseHistoryResponse&gt;(url, RequestType.GET, null, response =>
+        {
+            List&lt;DateTime&gt; dates = new();
+            for (int i = 0; i &lt; response.exercise_history.Length; i++)
+            {
+                HistorySet set = response.exercise_history[i];
+                if (!dates.Contains(DateTime.Parse(set.workout_start_time).Date))
+                {
+                    _exerciseHistory.Add(new Dictionary&lt;HistorySet, int&gt; { { set, 0 } });
+                    dates.Add(DateTime.Parse(set.workout_start_time).Date);
+                    continue;
+                }
+                _exerciseHistory.Last().Add(set, _exerciseHistory.Last().Count);
+            }
+        });
+    }
+    
+    private IEnumerator FindPreviousSetData()
+    {
+        yield return new WaitUntil(() => _exerciseHistory.Count > 0);
+        UIExerciseSet currentSet = _sets.Last();
+        int index = _sets.IndexOf(currentSet);
+        foreach (var historyDict in _exerciseHistory)
+        {
+            foreach (var kvp in historyDict)
+            {
+                HistorySet historySet = kvp.Key;
+                int setIndex = kvp.Value;
+                if (setIndex != index) continue;
+
+                currentSet.SetPreviousData(historySet.weight_kg, historySet.reps);
+                
+                yield break;
+            }
         }
     }
-    // place buildings
-    foreach (TileData tile in tiles)
-    {
-        Vector3 position = new Vector3(tile.posX, 0.5f,  tile.posY);
-        buildingManager.CreateBuilding(new(), position, tile.tileType, tile.lastUpdate);
-    }
-}
 </code>
 </pre>
 			</div>
