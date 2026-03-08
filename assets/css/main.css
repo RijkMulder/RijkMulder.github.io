@@ -2158,7 +2158,7 @@ pre {
 		}
 
 /*tooltip*/
-.col-4, .col-3, .col-6, .col-6-large {
+.col-4, .col-3, .col-6, .col-6-large, .col-8 {
 	position: relative; /* Ensure the parent container is positioned relative */
 }
 
@@ -2166,26 +2166,22 @@ pre {
 	position: absolute;
 	visibility: hidden;
 	z-index: 2;
-	top: 55%; /* Center vertically */
-	left: 50%; /* Center horizontally */
-	transform: translate(-50%, -50%); /* Adjust centering */
+	bottom: 50px;
 	pointer-events: none;
 	transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out;
 	opacity: 0;
-	padding: 5px; /* Add padding for better appearance */
 	white-space: nowrap; /* Prevent line breaks */
 }
 
 .tooltip-always-visible {
 	position: absolute;
-	visibility: visible; /* Make the tooltip always visible */
+	visibility: visible;
 	z-index: 2;
-	top: 55%; /* Center vertically */
-	left: 60%; /* Center horizontally */
-	transform: translate(-50%, -50%); /* Adjust centering */
-	opacity: 1; /* Ensure opacity is set to 1 */
-	padding: 5px; /* Add padding for better appearance */
-	white-space: nowrap; /* Prevent line breaks */
+	bottom: 5px;
+	left: 5px;
+	opacity: 1;
+	padding: 5px;
+	white-space: nowrap;
 }
 
 /* Add outline to each span within the tooltip */
