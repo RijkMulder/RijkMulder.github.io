@@ -280,6 +280,21 @@ pre {
 		background-color: #f0f0f0;
 	}
 
+	/* Mobile-specific code block styles for horizontal scroll */
+	@media screen and (max-width: 736px) {
+		pre {
+			overflow-x: scroll;
+			white-space: pre;
+			-webkit-overflow-scrolling: touch;
+		}
+
+		pre code {
+			overflow-x: scroll;
+			white-space: pre;
+			-webkit-overflow-scrolling: touch;
+		}
+	}
+
 	.align-left {
 		text-align: left;
 	}
